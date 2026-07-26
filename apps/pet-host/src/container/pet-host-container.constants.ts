@@ -1,5 +1,3 @@
-import type { PetState } from '@codex-pets-desktop/pet-domain';
-
 export const petHostEnvironmentVariables = {
     managerDevServerUrl: 'PET_MANAGER_DEV_SERVER_URL',
     overlayDevServerUrl: 'PET_OVERLAY_DEV_SERVER_URL',
@@ -14,12 +12,3 @@ export const petHostBuildPaths = {
 export const petHostSystemPaths = {
     userData: 'userData',
 } as const;
-
-export const defaultPetState: PetState = {
-    id: 'default',
-    name: 'Default Pet',
-    mood: 'idle',
-    action: 'idle',
-    spritesheetUrl: null,
-    manifest: null,
-};

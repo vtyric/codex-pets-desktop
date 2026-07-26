@@ -1,6 +1,7 @@
 export const electronAppEvents = {
     activate: 'activate',
     beforeQuit: 'before-quit',
+    secondInstance: 'second-instance',
     windowAllClosed: 'window-all-closed',
 } as const;
 

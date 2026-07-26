@@ -72,6 +72,7 @@
 
 .manager-actions-row {
     display: flex;
+    gap: $manager-spacing-xl;
     justify-content: flex-end;
     margin-top: $manager-spacing-xl;
 }
@@ -208,7 +209,6 @@
     background-color: $manager-surface-alt;
     background-position: 0 0;
     background-repeat: no-repeat;
-    background-size: $manager-atlas-background-size;
     image-rendering: pixelated;
 }
 

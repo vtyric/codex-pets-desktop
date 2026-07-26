@@ -92,16 +92,20 @@ Electron only owns the native window that hosts this frontend and the typed IPC
 adapter to filesystem-backed pet storage. Pet installation runs through the
 bundled `codex-pets` package in the host process and must not depend on `npx`, a
 global Node.js installation, or the user's shell `PATH`. A newly installed pet
-becomes active immediately through the same selection flow used by the catalog,
-and the host reveals the pet window if it was hidden because the catalog was
-empty.
+becomes active immediately through the same selection flow used by the catalog.
+Selecting or installing a pet reveals its window even when the previous pet was
+hidden.
 
 Electron intercepts the manager window's native close event so closing the
 manager never stops the host or the pet. The window is hidden on macOS and
-minimized on Windows; activating the macOS Dock app restores it. Closing also
-reloads the manager renderer so transient Angular screen state is reset, while
-persisted preferences and filesystem-backed pet state remain intact. During a
-real application quit, Electron is allowed to destroy the window normally.
+minimized to the taskbar on Windows, so it always has a platform-native restore
+path. Activating the macOS Dock app or launching the application again also
+restores it. Closing reloads the manager renderer so transient Angular screen
+state is reset, while persisted preferences and filesystem-backed pet state
+remain intact. The manager's explicit Quit application action uses typed IPC to
+request `app.quit()` from the host and is the supported way to terminate the
+background application. During a real application quit, Electron is allowed to
+destroy the window normally.
 
 Pure pet behavior lives in `libs/pet-domain`. This library must not import
 Electron, Angular, DOM, filesystem, protocol, or IPC APIs. Host and renderer
@@ -151,8 +155,9 @@ apps/pet-host/src/pet-manager
 New manager behavior should extend the small service that owns that behavior
 instead of growing one central service or adding a new generic app model.
 Deleting the active pet selects the first remaining catalog item and reloads the
-overlay. If the catalog becomes empty, the host hides the pet window instead of
-rendering the fallback pet.
+overlay. Absence of an installed pet is represented by `null`. If the catalog
+becomes empty, the host hides the pet window, the overlay renders nothing, and
+the manager does not offer pet visibility actions.
 
 Inside `pet-overlay`, the pet feature is grouped under one UI boundary:
 
@@ -181,22 +186,31 @@ handled through Electron's visible-on-all-workspaces window policy, so switching
 workspaces on the same display keeps the pet available without moving it to
 another monitor.
 
-The renderer does not read pointer hover or drag state. It only consumes the
-current host action and plays the sprite. `PetAnimationPlayer` owns frame
-playback, and `PetSprite` owns atlas frame rendering. When the effective pet
-action changes, the sprite playback resets to the first frame of the new action
-before continuing with that action's timing.
+The renderer does not derive pet hover or movement actions from pointer state.
+It only consumes the current host action and plays the sprite.
+`PetAnimationPlayer` owns frame playback, and `PetSprite` owns atlas frame
+rendering. When the effective pet action changes, the sprite playback resets to
+the first frame of the new action before continuing with that action's timing.
 
 Pet overlay size is host-owned. The renderer adapts to the native window size
-and must not resize the native pet window directly. Resize controls are
-rendered by `pet-overlay` only as passive UI. Native resize is owned by
-`pet-host`: `BrowserWindow` is resizable, `PetWindowSizeService` provides
-min/max sizes and the Codex atlas cell aspect ratio, and the host listens to
-native `will-resize`, `resize`, and `resized` events to keep the stored size and
-visible work area valid. The operating system owns interactive resizing on both
-macOS and Windows; the host must not call `setBounds` from the continuous
-`resize` handler. The renderer uses viewport-sized layout (`100vw`/`100vh`) so
-it adapts after the native window size changes.
+and must not calculate or set native bounds. The resize handle forwards only
+typed pointer coordinates through preload IPC. `PetWindowResizeService` owns
+the resize session and changes `BrowserWindow` content bounds, while
+`PetWindowSizePolicy` applies min/max sizes and the Codex atlas cell aspect
+ratio. Like the Codex avatar overlay, the native window is not directly
+resizable and has no Windows thick frame or rounded corners. Host-driven
+resizing uses `setContentBounds` on every platform so the requested dimensions
+always describe the rendered sprite rather than the invisible Windows frame.
+The renderer uses viewport-sized layout (`100vw`/`100vh`) so it adapts after the
+native content size changes.
+
+The pet window publishes its actual Electron `show`, `hide`, and `closed`
+state through RxJS and typed IPC. Pet manager Hide/Show controls are rebuilt
+from `BrowserWindow.isVisible()` and must not keep a separate frontend
+visibility flag. Closing the manager window hides and reloads it instead of
+destroying it on macOS, and minimizes and reloads it on Windows. Activating the
+application or launching a second instance restores and focuses that existing
+manager window; only application quit destroys it.
 
 The pet overlay must not appear in macOS or Windows screenshots and screen
 recordings. This is host-owned: `PetWindowCaptureProtectionService` applies
@@ -266,14 +280,13 @@ registered in the Electron host asset registry and exposed through opaque
 `pet://asset?id=...` URLs. The protocol handler only serves file URLs that were
 registered by the host.
 
-Codex Pets spritesheets are rendered with the same fixed sprite atlas contract
-as Codex:
+Codex Pets spritesheets are rendered according to the manifest atlas version:
 
 ```text
-Atlas: 1536x1872
-Grid: 8 columns x 9 rows
+V1 (spriteVersionNumber omitted or 1): 1536x1872, 8 columns x 9 rows
+V2 (spriteVersionNumber 2): 1536x2288, 8 columns x 11 rows
 Cell: 192x208
-Rows:
+Standard rows:
 0 idle, 6 frames
 1 running-right, 8 frames
 2 running-left, 8 frames
@@ -285,14 +298,18 @@ Rows:
 8 review, 6 frames
 ```
 
+V2 preserves the nine standard action rows and adds two look-direction rows.
+Background size and position use the selected version's row count so one
+rendered cell cannot include pixels from an adjacent frame.
+
 Animation playback is owned by the renderer pet model. Non-idle actions play
 three full loops, then transition to slow idle. Slow idle uses the idle row
 with a 6x duration multiplier.
 
 The renderer positions frames through CSS `background-position` percentages:
-`columnIndex / 7 * 100%` and `rowIndex / 8 * 100%`. The sprite element uses
-the Codex avatar dimensions: `width: 7.04rem`, `aspect-ratio: 192 / 208`,
-`background-size: 800% 900%`, and `image-rendering: pixelated`.
+`columnIndex / 7 * 100%` and `rowIndex / (rowCount - 1) * 100%`. The sprite
+element uses the Codex cell aspect ratio `192 / 208`, version-aware background
+size (`800% 900%` or `800% 1100%`), and `image-rendering: pixelated`.
 
 Frame timing:
 

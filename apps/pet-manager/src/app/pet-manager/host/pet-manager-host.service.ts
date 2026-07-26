@@ -1,5 +1,9 @@
 import { Injectable } from '@angular/core';
-import type { PetManagerState } from '@codex-pets-desktop/pet-shared';
+import type {
+    PetManagerState,
+    PetVisibilityChangedEvent,
+} from '@codex-pets-desktop/pet-shared';
+import { Observable } from 'rxjs';
 import { getPetManagerApi } from './pet-manager-host';
 
 @Injectable({
@@ -30,5 +34,19 @@ export class PetManagerHostService {
 
     showPet(): Promise<PetManagerState> {
         return this.api.showPet();
+    }
+
+    quitApp(): Promise<void> {
+        return this.api.quitApp();
+    }
+
+    petVisibilityChanges(): Observable<PetVisibilityChangedEvent> {
+        return new Observable<PetVisibilityChangedEvent>((subscriber) => {
+            const unsubscribe = this.api.onPetVisibilityChanged((event) => {
+                subscriber.next(event);
+            });
+
+            return unsubscribe;
+        });
     }
 }

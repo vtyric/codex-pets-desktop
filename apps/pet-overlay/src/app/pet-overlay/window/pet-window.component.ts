@@ -1,10 +1,9 @@
 import { Component, computed, input } from '@angular/core';
 import { DesktopPet, type PetState } from '@codex-pets-desktop/pet-domain';
-import { FallbackPetSpriteComponent } from '../sprite/fallback-pet-sprite/fallback-pet-sprite.component';
 import { PetSpriteAtlasComponent } from '../sprite/pet-sprite-atlas/pet-sprite-atlas.component';
 
 @Component({
-    imports: [FallbackPetSpriteComponent, PetSpriteAtlasComponent],
+    imports: [PetSpriteAtlasComponent],
     selector: 'app-pet-window',
     templateUrl: './pet-window.component.html',
     styleUrl: './pet-window.component.scss',

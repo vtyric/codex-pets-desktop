@@ -4,6 +4,7 @@ export const petManagerViewIds = {
     main: 'pet-manager-main',
     petActions: 'pet-actions',
     petList: 'pet-list',
+    quitApplication: 'quit-application',
     selectPet: 'select-pet',
     showRunningPet: 'show-running-pet',
     deletePet: 'delete-pet',
@@ -16,6 +17,7 @@ export const petManagerViewLabels = {
     hidePet: 'Hide pet',
     installedPets: 'Installed pets',
     pets: 'Pets',
+    quitApplication: 'Quit application',
     select: 'Select',
     showPet: 'Show pet',
 } as const;
@@ -33,6 +35,7 @@ export const runningPetStatuses = {
 export const petManagerCommandKinds = {
     deletePet: 'delete-pet',
     hideRunningPet: 'hide-running-pet',
+    quitApplication: 'quit-application',
     selectPet: 'select-pet',
     showRunningPet: 'show-running-pet',
 } as const;

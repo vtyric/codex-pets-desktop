@@ -1,6 +1,7 @@
 import type {
     PetManagerApi,
     PetManagerState,
+    PetVisibilityChangedEvent,
 } from '@codex-pets-desktop/pet-shared';
 
 declare global {
@@ -61,6 +62,16 @@ export class BrowserPetManagerApi implements PetManagerApi {
 
     async showPet(): Promise<PetManagerState> {
         return emptyManagerState;
+    }
+
+    async quitApp(): Promise<void> {
+        return Promise.resolve();
+    }
+
+    onPetVisibilityChanged(
+        _listener: (event: PetVisibilityChangedEvent) => void,
+    ): () => void {
+        return () => undefined;
     }
 }
 

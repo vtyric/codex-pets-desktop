@@ -11,6 +11,7 @@
     "petManagerInvalidAddPetCommand": "Введи id питомца или команду вида npx codex-pets add eris.",
     "petManagerHidePetAction": "Скрыть питомца",
     "petManagerShowPetAction": "Показать питомца",
+    "petManagerQuitApplicationAction": "Выйти из приложения",
     "petManagerSearchPlaceholder": "Поиск питомцев",
     "petManagerInstalledPetsRegionLabel": "Установленные питомцы",
     "petManagerActivePetBadge": "Активен",

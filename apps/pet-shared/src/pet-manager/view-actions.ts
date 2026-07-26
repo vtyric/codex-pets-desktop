@@ -12,6 +12,9 @@ export type AppPetManagerCommand =
       }
     | {
           kind: 'show-running-pet';
+      }
+    | {
+          kind: 'quit-application';
       };
 
 export interface AppPetManagerAction {

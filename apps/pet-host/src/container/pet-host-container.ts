@@ -7,13 +7,14 @@ import {
     type AwilixContainer,
 } from 'awilix';
 import { app } from 'electron';
-import type { PetState } from '@codex-pets-desktop/pet-domain';
 import { join } from 'node:path';
+import { PetApplicationLifecycleService } from '../application/pet-application-lifecycle-service';
 import { PetHostApplication } from '../application/pet-host-application';
 import { PetLoginItemService } from '../application/pet-login-item-service';
 import { PetActionIpcBridge } from '../ipc/pet-action-ipc-bridge';
 import { PetIpcService } from '../ipc/pet-ipc-service';
 import { PetManagerIpcService } from '../ipc/pet-manager-ipc-service';
+import { PetWindowVisibilityIpcBridge } from '../ipc/pet-window-visibility-ipc-bridge';
 import { PetActionEvents } from '../pet/pet-action-events';
 import { PetAssetProtocolService } from '../pet/pet-asset-protocol';
 import { PetStore } from '../pet/pet-store';
@@ -27,20 +28,20 @@ import { PetManagerWindowController } from '../window/pet-manager-window-control
 import { PetWindowActionController } from '../window/pet-window-action-controller';
 import { PetWindowCaptureProtectionService } from '../window/pet-window-capture-protection-service';
 import { PetWindowController } from '../window/pet-window-controller';
+import { PetWindowResizeService } from '../window/pet-window-resize-service';
 import { PetWindowSizeService } from '../window/pet-window-size-service';
 import {
-    defaultPetState,
     petHostBuildPaths,
     petHostEnvironmentVariables,
     petHostSystemPaths,
 } from './pet-host-container.constants';
 
 interface PetHostCradle {
-    defaultPetState: PetState;
     managerDevServerUrl: string | undefined;
     managerIndexPath: string;
     overlayDevServerUrl: string | undefined;
     overlayIndexPath: string;
+    petApplicationLifecycleService: PetApplicationLifecycleService;
     petActionEvents: PetActionEvents;
     petActionIpcBridge: PetActionIpcBridge;
     petAssetProtocolService: PetAssetProtocolService;
@@ -59,7 +60,9 @@ interface PetHostCradle {
     petWindowActionController: PetWindowActionController;
     petWindowCaptureProtectionService: PetWindowCaptureProtectionService;
     petWindowController: PetWindowController;
+    petWindowResizeService: PetWindowResizeService;
     petWindowSizeService: PetWindowSizeService;
+    petWindowVisibilityIpcBridge: PetWindowVisibilityIpcBridge;
     preloadPath: string;
     userDataPath: string;
 }
@@ -70,7 +73,6 @@ export function createPetHostContainer(): AwilixContainer<PetHostCradle> {
     });
 
     container.register({
-        defaultPetState: asValue(defaultPetState),
         managerDevServerUrl: asValue(
             process.env[petHostEnvironmentVariables.managerDevServerUrl],
         ),
@@ -83,6 +85,9 @@ export function createPetHostContainer(): AwilixContainer<PetHostCradle> {
         overlayIndexPath: asValue(
             join(__dirname, petHostBuildPaths.overlayIndex),
         ),
+        petApplicationLifecycleService: asClass(
+            PetApplicationLifecycleService,
+        ).singleton(),
         petActionEvents: asClass(PetActionEvents).singleton(),
         petActionIpcBridge: asClass(PetActionIpcBridge).singleton(),
         petAssetProtocolService: asClass(PetAssetProtocolService).singleton(),
@@ -104,12 +109,8 @@ export function createPetHostContainer(): AwilixContainer<PetHostCradle> {
             PetManagerWindowController,
         ).singleton(),
         petStore: asFunction(
-            ({ defaultPetState, petAssetProtocolService, userDataPath }) =>
-                new PetStore(
-                    userDataPath,
-                    defaultPetState,
-                    petAssetProtocolService,
-                ),
+            ({ petAssetProtocolService, userDataPath }) =>
+                new PetStore(userDataPath, petAssetProtocolService),
         ).singleton(),
         petWindowActionController: asClass(
             PetWindowActionController,
@@ -133,7 +134,11 @@ export function createPetHostContainer(): AwilixContainer<PetHostCradle> {
                     sizeService: petWindowSizeService,
                 }),
         ).singleton(),
+        petWindowResizeService: asClass(PetWindowResizeService).singleton(),
         petWindowSizeService: asClass(PetWindowSizeService).singleton(),
+        petWindowVisibilityIpcBridge: asClass(
+            PetWindowVisibilityIpcBridge,
+        ).singleton(),
         preloadPath: asValue(join(__dirname, petHostBuildPaths.preload)),
         userDataPath: asValue(app.getPath(petHostSystemPaths.userData)),
     });

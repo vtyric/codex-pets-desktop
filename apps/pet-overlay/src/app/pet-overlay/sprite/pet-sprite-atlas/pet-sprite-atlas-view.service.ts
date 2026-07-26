@@ -1,7 +1,13 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
-import { DesktopPet, type PetAction } from '@codex-pets-desktop/pet-domain';
+import {
+    DesktopPet,
+    PetSpriteAtlas,
+    type PetAction,
+} from '@codex-pets-desktop/pet-domain';
 import { Subscription, timer } from 'rxjs';
 import { PetHostActionService } from '../../host/pet-host-action.service';
+
+const defaultBackgroundSize = new PetSpriteAtlas().getBackgroundSize();
 
 @Injectable()
 export class PetSpriteAtlasViewService {
@@ -30,6 +36,9 @@ export class PetSpriteAtlasViewService {
         () =>
             this.renderPet()?.getBackgroundPosition(this.frameIndex()) ??
             '0% 0%',
+    );
+    readonly backgroundSize = computed(
+        () => this.renderPet()?.getBackgroundSize() ?? defaultBackgroundSize,
     );
 
     constructor() {

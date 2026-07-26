@@ -4,12 +4,15 @@ import {
     PET_MANAGER_DELETE_PET_CHANNEL,
     PET_MANAGER_GET_STATE_CHANNEL,
     PET_MANAGER_HIDE_PET_CHANNEL,
+    PET_MANAGER_QUIT_APP_CHANNEL,
     PET_MANAGER_SELECT_PET_CHANNEL,
     PET_MANAGER_SHOW_PET_CHANNEL,
 } from '@codex-pets-desktop/pet-shared';
+import { PetApplicationLifecycleService } from '../application/pet-application-lifecycle-service';
 import { PetManagerStateService } from '../pet-manager/state/pet-manager-state-service';
 
 interface PetManagerIpcServiceDependencies {
+    petApplicationLifecycleService: PetApplicationLifecycleService;
     petManagerStateService: PetManagerStateService;
 }
 
@@ -43,5 +46,8 @@ export class PetManagerIpcService {
         ipcMain.handle(PET_MANAGER_SHOW_PET_CHANNEL, async () =>
             this.dependencies.petManagerStateService.showPet(),
         );
+        ipcMain.handle(PET_MANAGER_QUIT_APP_CHANNEL, () => {
+            this.dependencies.petApplicationLifecycleService.quit();
+        });
     }
 }

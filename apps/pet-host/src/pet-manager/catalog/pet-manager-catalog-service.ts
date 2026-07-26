@@ -51,6 +51,7 @@ export class PetManagerCatalogService {
                 description: manifest.description ?? null,
                 kind: manifest.kind ?? null,
                 spritesheetPath: manifest.spritesheetPath,
+                spriteVersionNumber: manifest.spriteVersionNumber ?? 1,
                 isActive: manifest.id === activePetId,
             },
         ];

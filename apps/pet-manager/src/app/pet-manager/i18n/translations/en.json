@@ -11,6 +11,7 @@
     "petManagerInvalidAddPetCommand": "Enter a pet id or a command like npx codex-pets add eris.",
     "petManagerHidePetAction": "Hide pet",
     "petManagerShowPetAction": "Show pet",
+    "petManagerQuitApplicationAction": "Quit application",
     "petManagerSearchPlaceholder": "Search pets",
     "petManagerInstalledPetsRegionLabel": "Installed pets",
     "petManagerActivePetBadge": "Active",

@@ -25,8 +25,13 @@ export function isCodexPetManifest(value: unknown): value is CodexPetManifest {
         ) &&
         optionalStringManifestFields.every((field) =>
             isOptionalStringField(value, field),
-        )
+        ) &&
+        isOptionalSpriteVersion(value['spriteVersionNumber'])
     );
+}
+
+function isOptionalSpriteVersion(value: unknown): boolean {
+    return value === undefined || value === 1 || value === 2;
 }
 
 export function createPetStateFromManifest(

@@ -137,6 +137,16 @@
                         (onClick)="manager.runAction(action)"
                     />
                 }
+                @case ('quit-application') {
+                    <p-button
+                        icon="pi pi-power-off"
+                        label="Quit application"
+                        i18n-label="@@petManagerQuitApplicationAction"
+                        severity="danger"
+                        size="small"
+                        (onClick)="manager.runAction(action)"
+                    />
+                }
             }
         }
     </div>
@@ -215,6 +225,9 @@
                                     : 'url(' +
                                       manager.previewUrlFor(item.petId) +
                                       ')'
+                            "
+                            [style.background-size]="
+                                manager.previewBackgroundSizeFor(item.petId)
                             "
                             aria-hidden="true"
                         ></span>

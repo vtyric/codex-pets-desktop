@@ -1,4 +1,4 @@
-import type { PetWindowSize } from './window-types';
+import type { PetWindowResizeDelta, PetWindowSize } from './window-types';
 
 const atlasCellWidth = 192;
 const atlasCellHeight = 208;
@@ -24,11 +24,21 @@ export class PetWindowSizePolicy {
     }
 
     clampSize(size: PetWindowSize): PetWindowSize {
+        return this.createSize(this.clampWidth(size.width));
+    }
+
+    resizeFromBottomRight(
+        initialSize: PetWindowSize,
+        delta: PetWindowResizeDelta,
+    ): PetWindowSize {
+        const widthDeltaFromHeight = delta.height * this.getAspectRatio();
+        const widthDelta =
+            Math.abs(delta.width) >= Math.abs(widthDeltaFromHeight)
+                ? delta.width
+                : widthDeltaFromHeight;
+
         return this.createSize(
-            Math.min(
-                Math.max(size.width, minPetWindowWidth),
-                maxPetWindowWidth,
-            ),
+            this.clampWidth(Math.round(initialSize.width + widthDelta)),
         );
     }
 
@@ -37,5 +47,9 @@ export class PetWindowSizePolicy {
             width,
             height: Math.ceil((width * atlasCellHeight) / atlasCellWidth),
         };
+    }
+
+    private clampWidth(width: number): number {
+        return Math.min(Math.max(width, minPetWindowWidth), maxPetWindowWidth);
     }
 }

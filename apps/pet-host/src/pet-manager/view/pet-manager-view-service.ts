@@ -39,30 +39,44 @@ export class PetManagerViewService {
         };
     }
 
-    createRunningPetControls(isVisible: boolean): AppRunningPetControls {
+    createRunningPetControls(
+        isVisible: boolean,
+        hasInstalledPets: boolean,
+    ): AppRunningPetControls {
+        const visibilityAction: AppPetManagerAction[] = hasInstalledPets
+            ? [
+                  isVisible
+                      ? {
+                            id: petManagerViewIds.hideRunningPet,
+                            label: petManagerViewLabels.hidePet,
+                            command: {
+                                kind: petManagerCommandKinds.hideRunningPet,
+                            },
+                        }
+                      : {
+                            id: petManagerViewIds.showRunningPet,
+                            label: petManagerViewLabels.showPet,
+                            command: {
+                                kind: petManagerCommandKinds.showRunningPet,
+                            },
+                        },
+              ]
+            : [];
+        const quitAction: AppPetManagerAction = {
+            id: petManagerViewIds.quitApplication,
+            label: petManagerViewLabels.quitApplication,
+            command: {
+                kind: petManagerCommandKinds.quitApplication,
+            },
+        };
+
         return {
             status: isVisible
                 ? runningPetStatuses.visible
                 : runningPetStatuses.hidden,
             menu: {
                 id: petManagerViewIds.appMenu,
-                items: [
-                    isVisible
-                        ? {
-                              id: petManagerViewIds.hideRunningPet,
-                              label: petManagerViewLabels.hidePet,
-                              command: {
-                                  kind: petManagerCommandKinds.hideRunningPet,
-                              },
-                          }
-                        : {
-                              id: petManagerViewIds.showRunningPet,
-                              label: petManagerViewLabels.showPet,
-                              command: {
-                                  kind: petManagerCommandKinds.showRunningPet,
-                              },
-                          },
-                ],
+                items: [...visibilityAction, quitAction],
             },
         };
     }

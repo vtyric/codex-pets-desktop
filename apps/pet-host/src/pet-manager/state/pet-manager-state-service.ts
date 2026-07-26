@@ -24,17 +24,14 @@ export class PetManagerStateService {
         const petId =
             await this.dependencies.petManagerAddPetService.addPet(commandText);
 
-        return this.selectAndRenderPet(petId, true);
+        return this.selectAndRenderPet(petId);
     }
 
     async selectPet(petId: string): Promise<PetManagerState> {
         return this.selectAndRenderPet(petId);
     }
 
-    private async selectAndRenderPet(
-        petId: string,
-        revealPet = false,
-    ): Promise<PetManagerState> {
+    private async selectAndRenderPet(petId: string): Promise<PetManagerState> {
         const petSelected =
             await this.dependencies.petManagerPetCommandService.selectPet(
                 petId,
@@ -44,11 +41,9 @@ export class PetManagerStateService {
             return this.getState();
         }
 
+        this.dependencies.petWindowController.setPetAvailable(true);
         this.dependencies.petWindowController.reloadPetWindow();
-
-        if (revealPet) {
-            this.dependencies.petWindowController.showPetWindow();
-        }
+        this.dependencies.petWindowController.showPetWindow();
 
         return this.getState();
     }
@@ -61,6 +56,7 @@ export class PetManagerStateService {
 
         if (outcome.removedActivePet) {
             if (outcome.nextActivePetId === null) {
+                this.dependencies.petWindowController.setPetAvailable(false);
                 this.dependencies.petWindowController.hidePetWindow();
             } else {
                 this.dependencies.petWindowController.reloadPetWindow();
