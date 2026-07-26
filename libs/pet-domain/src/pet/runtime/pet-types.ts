@@ -1,4 +1,5 @@
 export type PetMood = 'idle';
+export type PetSpriteVersion = 1 | 2;
 
 export type PetAction =
     | 'idle'
@@ -16,6 +17,7 @@ export interface CodexPetManifest {
     displayName: string;
     description?: string;
     spritesheetPath: string;
+    spriteVersionNumber?: PetSpriteVersion;
     kind?: string;
 }
 

@@ -61,6 +61,8 @@ export class PetManagerPetCommandService {
 
         if (nextActivePetId !== null) {
             await this.dependencies.petStore.saveActivePetId(nextActivePetId);
+        } else {
+            await this.dependencies.petStore.clearActivePetId();
         }
 
         return {

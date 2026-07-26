@@ -4,6 +4,7 @@ import { fromEvent, merge, Subscription, take } from 'rxjs';
 import { PetActionIpcBridge } from '../ipc/pet-action-ipc-bridge';
 import { PetIpcService } from '../ipc/pet-ipc-service';
 import { PetManagerIpcService } from '../ipc/pet-manager-ipc-service';
+import { PetWindowVisibilityIpcBridge } from '../ipc/pet-window-visibility-ipc-bridge';
 import { PetAssetProtocolService } from '../pet/pet-asset-protocol';
 import { PetStore } from '../pet/pet-store';
 import { PetLoginItemService } from './pet-login-item-service';
@@ -28,6 +29,7 @@ interface PetHostApplicationDependencies {
     petManagerWindowController: PetManagerWindowController;
     petStore: PetStore;
     petWindowController: PetWindowController;
+    petWindowVisibilityIpcBridge: PetWindowVisibilityIpcBridge;
 }
 
 export class PetHostApplication {
@@ -38,11 +40,16 @@ export class PetHostApplication {
     ) {}
 
     start(): void {
+        if (!app.requestSingleInstanceLock()) {
+            app.quit();
+            return;
+        }
+
         this.dependencies.petAssetProtocolService.registerScheme();
 
         app.whenReady()
             .then(() => {
-                this.startReadyApplication();
+                return this.startReadyApplication();
             })
             .catch((error: unknown) => {
                 console.error(error);
@@ -54,28 +61,41 @@ export class PetHostApplication {
                 .pipe(take(1))
                 .subscribe(() => {
                     this.dependencies.petManagerWindowController.prepareForAppQuit();
+                    this.dependencies.petActionIpcBridge.stop();
+                    this.dependencies.petWindowVisibilityIpcBridge.stop();
+                    this.dependencies.petWindowController.stopDisplayTracking();
                 }),
         );
         this.electronEventSubscription.add(
             fromEvent(app as EventEmitter, electronAppEvents.windowAllClosed)
                 .pipe()
                 .subscribe(() => {
-                    this.dependencies.petActionIpcBridge.stop();
-                    this.dependencies.petWindowController.stopDisplayTracking();
-
                     if (process.platform !== petHostPlatforms.macOS) {
                         app.quit();
                     }
                 }),
         );
+        this.electronEventSubscription.add(
+            fromEvent(app as EventEmitter, electronAppEvents.secondInstance)
+                .pipe()
+                .subscribe(() => {
+                    this.openApplicationWindows();
+                }),
+        );
     }
 
-    private startReadyApplication(): void {
+    private async startReadyApplication(): Promise<void> {
         this.dependencies.petAssetProtocolService.handle();
         this.dependencies.petIpcService.registerHandlers();
         this.dependencies.petManagerIpcService.registerHandlers();
         this.dependencies.petLoginItemService.enableOpenAtLogin();
         this.dependencies.petActionIpcBridge.start();
+        this.dependencies.petWindowVisibilityIpcBridge.start();
+        const activePetState =
+            await this.dependencies.petStore.getActivePetState();
+        this.dependencies.petWindowController.setPetAvailable(
+            activePetState !== null,
+        );
         this.createPetWindow();
         this.dependencies.petManagerWindowController.openManagerWindow();
         this.dependencies.petWindowController.startDisplayTracking();
@@ -105,16 +125,23 @@ export class PetHostApplication {
             fromEvent(app as EventEmitter, electronAppEvents.activate)
                 .pipe()
                 .subscribe(() => {
-                    const petWindow =
-                        this.dependencies.petWindowController.getWindow();
-
-                    if (petWindow === null || petWindow.isDestroyed()) {
-                        this.createPetWindow();
-                    }
-
-                    this.dependencies.petManagerWindowController.openManagerWindow();
+                    this.openApplicationWindows();
                 }),
         );
+    }
+
+    private openApplicationWindows(): void {
+        if (!app.isReady()) {
+            return;
+        }
+
+        const petWindow = this.dependencies.petWindowController.getWindow();
+
+        if (petWindow === null || petWindow.isDestroyed()) {
+            this.createPetWindow();
+        }
+
+        this.dependencies.petManagerWindowController.openManagerWindow();
     }
 
     private readonly keepPetWindowInVisibleWorkArea = (): void => {

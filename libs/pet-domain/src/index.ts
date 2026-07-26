@@ -2,9 +2,13 @@ export type {
     CodexPetManifest,
     PetAction,
     PetMood,
+    PetSpriteVersion,
     PetState,
 } from './pet/runtime/pet-types';
-export type { PetWindowSize } from './window/window-types';
+export type {
+    PetWindowResizeDelta,
+    PetWindowSize,
+} from './window/window-types';
 export { DesktopPet } from './pet/runtime/desktop-pet';
 export type { PetAssetUrlFactory } from './pet/creation/pet-manifest';
 export {

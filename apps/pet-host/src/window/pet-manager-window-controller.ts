@@ -58,6 +58,10 @@ export class PetManagerWindowController {
         this.isAppQuitting = true;
     }
 
+    getWindow(): BrowserWindow | null {
+        return this.managerWindow;
+    }
+
     private subscribeToNativeWindowEvents(managerWindow: BrowserWindow): void {
         this.nativeWindowSubscription?.unsubscribe();
         this.nativeWindowSubscription = new Subscription();
@@ -87,7 +91,7 @@ export class PetManagerWindowController {
                 }
 
                 event.preventDefault();
-                this.resetAndHideManagerWindow(managerWindow);
+                this.closeManagerWindow(managerWindow);
             }),
         );
         this.nativeWindowSubscription.add(
@@ -103,13 +107,14 @@ export class PetManagerWindowController {
         );
     }
 
-    private resetAndHideManagerWindow(managerWindow: BrowserWindow): void {
+    private closeManagerWindow(managerWindow: BrowserWindow): void {
         this.shouldShowManager = false;
 
-        if (process.platform === petHostPlatforms.macOS) {
-            managerWindow.hide();
-        } else {
+        if (process.platform === petHostPlatforms.windows) {
+            managerWindow.setSkipTaskbar(false);
             managerWindow.minimize();
+        } else {
+            managerWindow.hide();
         }
 
         managerWindow.webContents.reloadIgnoringCache();

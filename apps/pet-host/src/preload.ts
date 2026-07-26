@@ -4,16 +4,23 @@ import { fromEvent, map, type Observable } from 'rxjs';
 import {
     PET_ACTION_CHANGED_CHANNEL,
     PET_GET_STATE_CHANNEL,
+    PET_VISIBILITY_CHANGED_CHANNEL,
+    PET_RESIZE_END_CHANNEL,
+    PET_RESIZE_START_CHANNEL,
+    PET_RESIZE_UPDATE_CHANNEL,
     PET_MANAGER_ADD_PET_CHANNEL,
     PET_MANAGER_DELETE_PET_CHANNEL,
     PET_MANAGER_GET_STATE_CHANNEL,
     PET_MANAGER_HIDE_PET_CHANNEL,
+    PET_MANAGER_QUIT_APP_CHANNEL,
     PET_MANAGER_SELECT_PET_CHANNEL,
     PET_MANAGER_SHOW_PET_CHANNEL,
     type PetActionChangedEvent,
     type PetHostApi,
+    type PetResizePointerPosition,
     type PetManagerApi,
     type PetManagerState,
+    type PetVisibilityChangedEvent,
     type PetState,
 } from '@codex-pets-desktop/pet-shared';
 
@@ -23,9 +30,29 @@ const petActionChanges$: Observable<PetActionChangedEvent> = fromEvent<
     map(([, value]) => value as PetActionChangedEvent),
 );
 
+const petVisibilityChanges$: Observable<PetVisibilityChangedEvent> = fromEvent<
+    readonly [Electron.IpcRendererEvent, unknown]
+>(ipcRenderer as EventEmitter, PET_VISIBILITY_CHANGED_CHANNEL).pipe(
+    map(([, value]) => value as PetVisibilityChangedEvent),
+);
+
 const petHostApi: PetHostApi = {
-    async getPetState(): Promise<PetState> {
-        return ipcRenderer.invoke(PET_GET_STATE_CHANNEL) as Promise<PetState>;
+    async getPetState(): Promise<PetState | null> {
+        return ipcRenderer.invoke(
+            PET_GET_STATE_CHANNEL,
+        ) as Promise<PetState | null>;
+    },
+
+    startPetResize(position: PetResizePointerPosition): void {
+        ipcRenderer.send(PET_RESIZE_START_CHANNEL, position);
+    },
+
+    updatePetResize(position: PetResizePointerPosition): void {
+        ipcRenderer.send(PET_RESIZE_UPDATE_CHANNEL, position);
+    },
+
+    endPetResize(): void {
+        ipcRenderer.send(PET_RESIZE_END_CHANNEL);
     },
 
     onPetActionChanged(
@@ -79,6 +106,22 @@ const petManagerApi: PetManagerApi = {
         return ipcRenderer.invoke(
             PET_MANAGER_SHOW_PET_CHANNEL,
         ) as Promise<PetManagerState>;
+    },
+
+    async quitApp(): Promise<void> {
+        return ipcRenderer.invoke(
+            PET_MANAGER_QUIT_APP_CHANNEL,
+        ) as Promise<void>;
+    },
+
+    onPetVisibilityChanged(
+        listener: (event: PetVisibilityChangedEvent) => void,
+    ): () => void {
+        const subscription = petVisibilityChanges$.pipe().subscribe(listener);
+
+        return () => {
+            subscription.unsubscribe();
+        };
     },
 };
 

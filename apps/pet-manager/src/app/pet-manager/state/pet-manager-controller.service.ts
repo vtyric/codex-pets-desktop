@@ -1,12 +1,28 @@
-import { computed, Injectable, inject, signal } from '@angular/core';
+import {
+    computed,
+    Injectable,
+    inject,
+    signal,
+    type OnDestroy,
+} from '@angular/core';
+import { PetSpriteAtlas } from '@codex-pets-desktop/pet-domain';
 import type {
     AppPetManagerAction,
     AppPetManagerItem,
     AppPetManagerListRegion,
+    PetManagerPetPreview,
     PetManagerState,
 } from '@codex-pets-desktop/pet-shared';
 import type { MenuItem } from 'primeng/api';
-import { firstValueFrom, map, timer } from 'rxjs';
+import {
+    firstValueFrom,
+    from,
+    map,
+    Subject,
+    switchMap,
+    takeUntil,
+    timer,
+} from 'rxjs';
 import { PetManagerHostService } from '../host/pet-manager-host.service';
 import { PetManagerLanguageService } from '../i18n/pet-manager-language.service';
 import type { PetManagerLanguageCode } from '../i18n/pet-manager-language.types';
@@ -19,13 +35,22 @@ import { PetManagerActionMenuService } from './pet-manager-action-menu.service';
 const overlayTransitionDelayMs = 0;
 
 @Injectable()
-export class PetManagerControllerService {
+export class PetManagerControllerService implements OnDestroy {
     private readonly host = inject(PetManagerHostService);
     private readonly actionMenu = inject(PetManagerActionMenuService);
     private readonly language = inject(PetManagerLanguageService);
     private readonly theme = inject(PetManagerThemeService);
+    private readonly destroy$ = new Subject<void>();
 
     readonly state = signal<PetManagerState | null>(null);
+    private readonly petPreviews = computed(
+        () =>
+            new Map<string, PetManagerPetPreview>(
+                this.state()?.petPreviews.map(
+                    (preview) => [preview.petId, preview] as const,
+                ) ?? [],
+            ),
+    );
     readonly petForDelete = signal<AppPetManagerItem | null>(null);
     readonly addPetCommand = signal('');
     readonly addPetError = signal<string | null>(null);
@@ -93,6 +118,23 @@ export class PetManagerControllerService {
         );
     });
 
+    constructor() {
+        this.host
+            .petVisibilityChanges()
+            .pipe(
+                switchMap(() => from(this.host.getState())),
+                takeUntil(this.destroy$),
+            )
+            .subscribe((state) => {
+                this.state.set(state);
+            });
+    }
+
+    ngOnDestroy(): void {
+        this.destroy$.next();
+        this.destroy$.complete();
+    }
+
     async reload(): Promise<void> {
         this.state.set(await this.host.getState());
     }
@@ -128,10 +170,21 @@ export class PetManagerControllerService {
     }
 
     previewUrlFor(petId: string): string | null {
-        return (
-            this.state()?.petPreviews.find((preview) => preview.petId === petId)
-                ?.spritesheetUrl ?? null
-        );
+        return this.previewFor(petId)?.spritesheetUrl ?? null;
+    }
+
+    previewBackgroundSizeFor(petId: string): string | null {
+        const preview = this.previewFor(petId);
+
+        return preview === null
+            ? null
+            : new PetSpriteAtlas(
+                  preview.spriteVersionNumber,
+              ).getBackgroundSize();
+    }
+
+    private previewFor(petId: string): PetManagerPetPreview | null {
+        return this.petPreviews().get(petId) ?? null;
     }
 
     async selectPet(item: AppPetManagerItem): Promise<void> {
@@ -163,6 +216,9 @@ export class PetManagerControllerService {
                 return;
             case 'show-running-pet':
                 this.state.set(await this.host.showPet());
+                return;
+            case 'quit-application':
+                await this.host.quitApp();
                 return;
         }
     }

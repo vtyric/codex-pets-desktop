@@ -71,7 +71,6 @@ export class PetStore {
 
     constructor(
         userDataPath: string,
-        private readonly fallbackPetState: PetState,
         private readonly assetRegistry: PetAssetRegistry,
     ) {
         this.appPetsDirectoryPath = join(userDataPath, storageDirectoryName);
@@ -86,7 +85,7 @@ export class PetStore {
         ];
     }
 
-    async getActivePetState(): Promise<PetState> {
+    async getActivePetState(): Promise<PetState | null> {
         return firstValueFrom(
             from(this.compatiblePetsDirectoryPaths).pipe(
                 concatMap((petsDirectoryPath) =>
@@ -103,12 +102,14 @@ export class PetStore {
                     return from(this.readFirstInstalledPetState()).pipe(
                         switchMap((firstInstalledPetState) => {
                             if (firstInstalledPetState !== null) {
-                                return of(firstInstalledPetState);
+                                return from(
+                                    this.saveActivePetId(
+                                        firstInstalledPetState.id,
+                                    ),
+                                ).pipe(map(() => firstInstalledPetState));
                             }
 
-                            return from(
-                                this.saveActivePetId(this.fallbackPetState.id),
-                            ).pipe(map(() => this.fallbackPetState));
+                            return of(null);
                         }),
                     );
                 }),
@@ -198,6 +199,8 @@ export class PetStore {
                                                   pet.spritesheetPath,
                                               ),
                                           ),
+                                      spriteVersionNumber:
+                                          pet.spriteVersionNumber,
                                   },
                         ),
                     ),
@@ -232,6 +235,21 @@ export class PetStore {
                                 ),
                             ),
                         ),
+                    ),
+                ),
+                toArray(),
+            ),
+        );
+    }
+
+    async clearActivePetId(): Promise<void> {
+        await firstValueFrom(
+            from(this.compatiblePetsDirectoryPaths).pipe(
+                concatMap((petsDirectoryPath) =>
+                    from(
+                        rm(join(petsDirectoryPath, activePetFileName), {
+                            force: true,
+                        }),
                     ),
                 ),
                 toArray(),

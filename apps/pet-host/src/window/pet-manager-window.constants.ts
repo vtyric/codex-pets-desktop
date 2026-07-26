@@ -2,6 +2,7 @@ export const petManagerWindowOptions = {
     height: 700,
     minHeight: 520,
     minWidth: 760,
+    skipTaskbar: false,
     title: 'Codex Pets',
     width: 980,
 } as const;

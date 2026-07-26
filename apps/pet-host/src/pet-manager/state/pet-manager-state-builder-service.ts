@@ -32,6 +32,7 @@ export class PetManagerStateBuilderService {
         const runningPetControls =
             this.dependencies.petManagerViewService.createRunningPetControls(
                 this.dependencies.petWindowController.isPetVisible(),
+                installedPets.length > 0,
             );
 
         return {

@@ -2,6 +2,8 @@ import { BrowserWindow, screen, type Display, type Rectangle } from 'electron';
 import type { PetAction } from '@codex-pets-desktop/pet-domain';
 import type { EventEmitter } from 'node:events';
 import {
+    BehaviorSubject,
+    distinctUntilChanged,
     fromEvent,
     interval,
     Subject,
@@ -11,6 +13,7 @@ import {
     timer,
 } from 'rxjs';
 import { PetActionEvents } from '../pet/pet-action-events';
+import { petHostPlatforms } from '../platform/pet-host-platform.constants';
 import { PetWindowActionController } from './pet-window-action-controller';
 import { PetWindowCaptureProtectionService } from './pet-window-capture-protection-service';
 import { PetWindowSizeService } from './pet-window-size-service';
@@ -20,11 +23,11 @@ const hoverTrackingIntervalMs = 100;
 const actionResetDelayMs = 180;
 const petWindowEvents = {
     closed: 'closed',
+    hide: 'hide',
     move: 'move',
     readyToShow: 'ready-to-show',
     resize: 'resize',
-    resized: 'resized',
-    willResize: 'will-resize',
+    show: 'show',
 } as const;
 
 interface PetWindowControllerOptions {
@@ -46,8 +49,13 @@ export class PetWindowController {
     private suppressMoveAction = false;
     private isMovementActionActive = false;
     private isHovered = false;
+    private hasPet = false;
     private shouldShowPet = true;
     private currentAction: PetAction = 'idle';
+    private readonly visibilitySubject = new BehaviorSubject(false);
+    readonly visibilityChanges$ = this.visibilitySubject
+        .asObservable()
+        .pipe(distinctUntilChanged());
 
     constructor(private readonly options: PetWindowControllerOptions) {}
 
@@ -59,20 +67,31 @@ export class PetWindowController {
             y: initialBounds.y,
         };
 
+        const platformWindowOptions =
+            process.platform === petHostPlatforms.windows
+                ? {
+                      accentColor: false,
+                      roundedCorners: false,
+                  }
+                : process.platform === petHostPlatforms.macOS
+                  ? { type: 'panel' as const }
+                  : {};
+
         this.petWindow = new BrowserWindow({
             ...initialBounds,
-            type: 'panel',
             frame: false,
             transparent: true,
-            resizable: true,
-            thickFrame: true,
+            resizable: false,
+            thickFrame: false,
             movable: true,
             focusable: false,
-            alwaysOnTop: true,
             hasShadow: false,
+            minimizable: false,
+            maximizable: false,
             skipTaskbar: true,
             fullscreenable: false,
             show: false,
+            ...platformWindowOptions,
             webPreferences: {
                 preload: this.options.preloadPath,
                 contextIsolation: true,
@@ -80,10 +99,15 @@ export class PetWindowController {
                 backgroundThrottling: false,
             },
         });
+        this.petWindow.setContentBounds(initialBounds, false);
+        this.petWindow.setMenuBarVisibility(false);
+        if (process.platform === petHostPlatforms.windows) {
+            this.petWindow.removeMenu();
+        }
+        this.petWindow.webContents.setBackgroundThrottling(false);
         this.windowClosed$ = new Subject<void>();
 
         this.options.captureProtection.apply(this.petWindow);
-        this.applyNativeResizePolicy();
         this.applyOverlayWindowPolicy();
         this.subscribeToNativeWindowEvents(this.petWindow);
 
@@ -95,17 +119,33 @@ export class PetWindowController {
     }
 
     isPetVisible(): boolean {
-        return this.shouldShowPet && (this.petWindow?.isVisible() ?? false);
+        return this.hasPet && (this.petWindow?.isVisible() ?? false);
+    }
+
+    setPetAvailable(hasPet: boolean): void {
+        this.hasPet = hasPet;
+
+        if (!hasPet) {
+            this.petWindow?.hide();
+            this.publishVisibility();
+        }
     }
 
     hidePetWindow(): void {
         this.shouldShowPet = false;
         this.petWindow?.hide();
+        this.publishVisibility();
     }
 
     showPetWindow(): void {
         this.shouldShowPet = true;
-        this.petWindow?.showInactive();
+
+        if (!this.hasPet) {
+            this.publishVisibility();
+            return;
+        }
+
+        this.showWindow();
     }
 
     reloadPetWindow(): void {
@@ -120,12 +160,38 @@ export class PetWindowController {
         this.stopHoverTracking();
     }
 
+    startResize(): void {
+        this.suppressMoveAction = true;
+    }
+
+    finishResize(): void {
+        if (!this.petWindow) {
+            this.suppressMoveAction = false;
+            return;
+        }
+
+        this.handleWindowResize();
+        this.keepInVisibleWorkArea();
+
+        const bounds = this.petWindow.getContentBounds();
+        this.lastWindowPosition = {
+            x: bounds.x,
+            y: bounds.y,
+        };
+
+        timer(0)
+            .pipe(takeUntil(this.windowClosed$))
+            .subscribe(() => {
+                this.suppressMoveAction = false;
+            });
+    }
+
     keepInVisibleWorkArea(): void {
         if (!this.petWindow) {
             return;
         }
 
-        const bounds = this.petWindow.getBounds();
+        const bounds = this.petWindow.getContentBounds();
         const display = screen.getDisplayMatching(bounds);
         const workArea = display.workArea;
         const nextX = clamp(
@@ -140,7 +206,14 @@ export class PetWindowController {
         );
 
         if (bounds.x !== nextX || bounds.y !== nextY) {
-            this.petWindow.setPosition(nextX, nextY, false);
+            this.petWindow.setContentBounds(
+                {
+                    ...bounds,
+                    x: nextX,
+                    y: nextY,
+                },
+                false,
+            );
         }
     }
 
@@ -149,26 +222,17 @@ export class PetWindowController {
             return;
         }
 
-        this.petWindow.setAlwaysOnTop(true, 'screen-saver', 1);
-        this.petWindow.setVisibleOnAllWorkspaces(true, {
-            skipTransformProcessType: true,
-            visibleOnFullScreen: true,
-        });
-    }
+        this.petWindow.setAlwaysOnTop(true, 'floating');
 
-    private applyNativeResizePolicy(): void {
-        if (!this.petWindow) {
+        if (process.platform === petHostPlatforms.macOS) {
+            this.petWindow.setVisibleOnAllWorkspaces(true, {
+                skipTransformProcessType: true,
+                visibleOnFullScreen: true,
+            });
             return;
         }
 
-        const minimumSize = this.options.sizeService.getMinimumSize();
-        const maximumSize = this.options.sizeService.getMaximumSize();
-
-        this.petWindow.setMinimumSize(minimumSize.width, minimumSize.height);
-        this.petWindow.setMaximumSize(maximumSize.width, maximumSize.height);
-        this.petWindow.setAspectRatio(
-            this.options.sizeService.getAspectRatio(),
-        );
+        this.petWindow.setVisibleOnAllWorkspaces(true);
     }
 
     private handleWindowResize(): void {
@@ -176,7 +240,7 @@ export class PetWindowController {
             return;
         }
 
-        const bounds = this.petWindow.getBounds();
+        const bounds = this.petWindow.getContentBounds();
         this.options.sizeService.updateFromNativeSize({
             width: bounds.width,
             height: bounds.height,
@@ -185,31 +249,6 @@ export class PetWindowController {
             x: bounds.x,
             y: bounds.y,
         };
-    }
-
-    private handleWindowResizeStarted(): void {
-        this.suppressMoveAction = true;
-    }
-
-    private handleWindowResizeFinished(): void {
-        if (!this.petWindow) {
-            return;
-        }
-
-        this.handleWindowResize();
-        this.keepInVisibleWorkArea();
-
-        const bounds = this.petWindow.getBounds();
-        this.lastWindowPosition = {
-            x: bounds.x,
-            y: bounds.y,
-        };
-
-        timer(0)
-            .pipe(takeUntil(this.windowClosed$))
-            .subscribe(() => {
-                this.suppressMoveAction = false;
-            });
     }
 
     private getPetBoundsForDisplay(display: Display): Rectangle {
@@ -237,7 +276,7 @@ export class PetWindowController {
             return;
         }
 
-        const [x, y] = this.petWindow.getPosition();
+        const { x, y } = this.petWindow.getContentBounds();
         const previousPosition = this.lastWindowPosition;
         this.lastWindowPosition = { x, y };
 
@@ -352,7 +391,7 @@ export class PetWindowController {
         }
 
         const cursor = screen.getCursorScreenPoint();
-        const bounds = this.petWindow.getBounds();
+        const bounds = this.petWindow.getContentBounds();
 
         return (
             cursor.x >= bounds.x &&
@@ -372,16 +411,29 @@ export class PetWindowController {
             fromEvent(eventSource, petWindowEvents.readyToShow)
                 .pipe(take(1), takeUntil(this.windowClosed$))
                 .subscribe(() => {
-                    if (!this.petWindow) {
+                    if (this.petWindow !== petWindow) {
                         return;
                     }
 
-                    this.options.captureProtection.apply(this.petWindow);
-                    this.applyNativeResizePolicy();
+                    this.options.captureProtection.apply(petWindow);
                     this.applyOverlayWindowPolicy();
-                    if (this.shouldShowPet) {
-                        this.petWindow.showInactive();
+                    if (this.hasPet && this.shouldShowPet) {
+                        this.showWindow();
                     }
+                }),
+        );
+        this.nativeWindowSubscription.add(
+            fromEvent(eventSource, petWindowEvents.show)
+                .pipe(takeUntil(this.windowClosed$))
+                .subscribe(() => {
+                    this.publishVisibility();
+                }),
+        );
+        this.nativeWindowSubscription.add(
+            fromEvent(eventSource, petWindowEvents.hide)
+                .pipe(takeUntil(this.windowClosed$))
+                .subscribe(() => {
+                    this.publishVisibility();
                 }),
         );
         this.nativeWindowSubscription.add(
@@ -390,6 +442,7 @@ export class PetWindowController {
                 .subscribe(() => {
                     this.windowClosed$.next();
                     this.windowClosed$.complete();
+                    this.visibilitySubject.next(false);
                     this.petWindow = null;
                     this.lastWindowPosition = null;
                     this.clearActionResetSubscription();
@@ -406,26 +459,26 @@ export class PetWindowController {
                 }),
         );
         this.nativeWindowSubscription.add(
-            fromEvent(eventSource, petWindowEvents.willResize)
-                .pipe(takeUntil(this.windowClosed$))
-                .subscribe(() => {
-                    this.handleWindowResizeStarted();
-                }),
-        );
-        this.nativeWindowSubscription.add(
             fromEvent(eventSource, petWindowEvents.resize)
                 .pipe(takeUntil(this.windowClosed$))
                 .subscribe(() => {
                     this.handleWindowResize();
                 }),
         );
-        this.nativeWindowSubscription.add(
-            fromEvent(eventSource, petWindowEvents.resized)
-                .pipe(takeUntil(this.windowClosed$))
-                .subscribe(() => {
-                    this.handleWindowResizeFinished();
-                }),
-        );
+    }
+
+    private showWindow(): void {
+        if (this.petWindow === null || this.petWindow.isDestroyed()) {
+            return;
+        }
+
+        this.petWindow.moveTop();
+        this.petWindow.showInactive();
+        this.publishVisibility();
+    }
+
+    private publishVisibility(): void {
+        this.visibilitySubject.next(this.isPetVisible());
     }
 }
 

@@ -17,7 +17,10 @@ export class DesktopPet {
         this.name = state.name;
         this.action = actionOverride ?? state.action;
         this.spritesheetUrl = state.spritesheetUrl;
-        this.sprite = new PetSprite(this.action);
+        this.sprite = new PetSprite(
+            this.action,
+            state.manifest?.spriteVersionNumber,
+        );
     }
 
     static fromState(state: PetState): DesktopPet {
@@ -38,5 +41,9 @@ export class DesktopPet {
 
     getBackgroundPosition(frameIndex: number): string {
         return this.sprite.getBackgroundPosition(frameIndex);
+    }
+
+    getBackgroundSize(): string {
+        return this.sprite.getBackgroundSize();
     }
 }

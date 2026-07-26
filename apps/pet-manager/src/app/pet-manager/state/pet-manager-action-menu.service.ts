@@ -33,6 +33,8 @@ export class PetManagerActionMenuService {
                 return 'pi pi-eye-slash';
             case 'show-running-pet':
                 return 'pi pi-eye';
+            case 'quit-application':
+                return 'pi pi-power-off';
         }
     }
 
@@ -46,6 +48,8 @@ export class PetManagerActionMenuService {
                 return $localize`:@@petManagerHidePetAction:Hide pet`;
             case 'show-running-pet':
                 return $localize`:@@petManagerShowPetAction:Show pet`;
+            case 'quit-application':
+                return $localize`:@@petManagerQuitApplicationAction:Quit application`;
         }
     }
 }
