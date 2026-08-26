@@ -1,10 +1,11 @@
 import { Component, OnDestroy, OnInit, inject, input } from '@angular/core';
 import { DesktopPet } from '@codex-pets-desktop/pet-domain';
+import { PetDragDirective } from '../drag/pet-drag.directive';
 import { PetResizeHandleComponent } from '../resize/pet-resize-handle.component';
 import { PetSpriteAtlasViewService } from './pet-sprite-atlas-view.service';
 
 @Component({
-    imports: [PetResizeHandleComponent],
+    imports: [PetDragDirective, PetResizeHandleComponent],
     providers: [PetSpriteAtlasViewService],
     selector: 'app-pet-sprite-atlas',
     templateUrl: './pet-sprite-atlas.component.html',

@@ -28,6 +28,7 @@ import { PetManagerWindowController } from '../window/pet-manager-window-control
 import { PetWindowActionController } from '../window/pet-window-action-controller';
 import { PetWindowCaptureProtectionService } from '../window/pet-window-capture-protection-service';
 import { PetWindowController } from '../window/pet-window-controller';
+import { PetWindowDragService } from '../window/interaction/pet-window-drag-service';
 import { PetWindowResizeService } from '../window/pet-window-resize-service';
 import { PetWindowSizeService } from '../window/pet-window-size-service';
 import {
@@ -60,6 +61,7 @@ interface PetHostCradle {
     petWindowActionController: PetWindowActionController;
     petWindowCaptureProtectionService: PetWindowCaptureProtectionService;
     petWindowController: PetWindowController;
+    petWindowDragService: PetWindowDragService;
     petWindowResizeService: PetWindowResizeService;
     petWindowSizeService: PetWindowSizeService;
     petWindowVisibilityIpcBridge: PetWindowVisibilityIpcBridge;
@@ -105,8 +107,20 @@ export function createPetHostContainer(): AwilixContainer<PetHostCradle> {
         ).singleton(),
         petManagerStateService: asClass(PetManagerStateService).singleton(),
         petManagerViewService: asClass(PetManagerViewService).singleton(),
-        petManagerWindowController: asClass(
-            PetManagerWindowController,
+        petManagerWindowController: asFunction(
+            ({
+                managerDevServerUrl,
+                managerIndexPath,
+                petApplicationLifecycleService,
+                preloadPath,
+            }) =>
+                new PetManagerWindowController({
+                    managerDevServerUrl,
+                    managerIndexPath,
+                    preloadPath,
+                    quitApplication: () =>
+                        petApplicationLifecycleService.quit(),
+                }),
         ).singleton(),
         petStore: asFunction(
             ({ petAssetProtocolService, userDataPath }) =>
@@ -134,6 +148,7 @@ export function createPetHostContainer(): AwilixContainer<PetHostCradle> {
                     sizeService: petWindowSizeService,
                 }),
         ).singleton(),
+        petWindowDragService: asClass(PetWindowDragService).singleton(),
         petWindowResizeService: asClass(PetWindowResizeService).singleton(),
         petWindowSizeService: asClass(PetWindowSizeService).singleton(),
         petWindowVisibilityIpcBridge: asClass(

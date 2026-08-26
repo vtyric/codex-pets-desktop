@@ -1,6 +1,9 @@
 export const PET_GET_STATE_CHANNEL = 'pet:get-state';
 export const PET_ACTION_CHANGED_CHANNEL = 'pet:action-changed';
 export const PET_VISIBILITY_CHANGED_CHANNEL = 'pet:visibility-changed';
+export const PET_DRAG_START_CHANNEL = 'pet:drag-start';
+export const PET_DRAG_UPDATE_CHANNEL = 'pet:drag-update';
+export const PET_DRAG_END_CHANNEL = 'pet:drag-end';
 export const PET_RESIZE_START_CHANNEL = 'pet:resize-start';
 export const PET_RESIZE_UPDATE_CHANNEL = 'pet:resize-update';
 export const PET_RESIZE_END_CHANNEL = 'pet:resize-end';
@@ -38,7 +41,7 @@ export type {
 } from './pet-manager';
 
 import type { PetAction, PetState } from '@codex-pets-desktop/pet-domain';
-import type { PetManagerState } from './pet-manager';
+import type { AppRunningPetControls, PetManagerState } from './pet-manager';
 
 export interface PetActionChangedEvent {
     action: PetAction;
@@ -46,17 +49,21 @@ export interface PetActionChangedEvent {
 
 export interface PetVisibilityChangedEvent {
     isVisible: boolean;
+    runningPetControls: AppRunningPetControls;
 }
 
-export interface PetResizePointerPosition {
+export interface PetWindowPointerPosition {
     screenX: number;
     screenY: number;
 }
 
 export interface PetHostApi {
     getPetState(): Promise<PetState | null>;
-    startPetResize(position: PetResizePointerPosition): void;
-    updatePetResize(position: PetResizePointerPosition): void;
+    startPetDrag(position: PetWindowPointerPosition): void;
+    updatePetDrag(position: PetWindowPointerPosition): void;
+    endPetDrag(): void;
+    startPetResize(position: PetWindowPointerPosition): void;
+    updatePetResize(position: PetWindowPointerPosition): void;
     endPetResize(): void;
     onPetActionChanged(
         listener: (event: PetActionChangedEvent) => void,
@@ -68,8 +75,8 @@ export interface PetManagerApi {
     addPet(commandText: string): Promise<PetManagerState>;
     selectPet(petId: string): Promise<PetManagerState>;
     deletePet(petId: string): Promise<PetManagerState>;
-    hidePet(): Promise<PetManagerState>;
-    showPet(): Promise<PetManagerState>;
+    hidePet(): Promise<void>;
+    showPet(): Promise<void>;
     quitApp(): Promise<void>;
     onPetVisibilityChanged(
         listener: (event: PetVisibilityChangedEvent) => void,

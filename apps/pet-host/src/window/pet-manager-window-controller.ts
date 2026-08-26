@@ -13,6 +13,7 @@ interface PetManagerWindowControllerDependencies {
     managerDevServerUrl: string | undefined;
     managerIndexPath: string;
     preloadPath: string;
+    quitApplication(): void;
 }
 
 export class PetManagerWindowController {
@@ -91,7 +92,13 @@ export class PetManagerWindowController {
                 }
 
                 event.preventDefault();
-                this.closeManagerWindow(managerWindow);
+
+                if (process.platform === petHostPlatforms.windows) {
+                    this.dependencies.quitApplication();
+                    return;
+                }
+
+                this.hideManagerWindow(managerWindow);
             }),
         );
         this.nativeWindowSubscription.add(
@@ -107,16 +114,9 @@ export class PetManagerWindowController {
         );
     }
 
-    private closeManagerWindow(managerWindow: BrowserWindow): void {
+    private hideManagerWindow(managerWindow: BrowserWindow): void {
         this.shouldShowManager = false;
-
-        if (process.platform === petHostPlatforms.windows) {
-            managerWindow.setSkipTaskbar(false);
-            managerWindow.minimize();
-        } else {
-            managerWindow.hide();
-        }
-
+        managerWindow.hide();
         managerWindow.webContents.reloadIgnoringCache();
     }
 

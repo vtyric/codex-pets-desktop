@@ -21,6 +21,9 @@ import { PetWindowSizeService } from './pet-window-size-service';
 const petWindowScreenMargin = 60;
 const hoverTrackingIntervalMs = 100;
 const actionResetDelayMs = 180;
+const petWindowMessages = {
+    rendererReloadFailed: 'Failed to reload the pet overlay renderer.',
+} as const;
 const petWindowEvents = {
     closed: 'closed',
     hide: 'hide',
@@ -45,10 +48,13 @@ export class PetWindowController {
     private nativeWindowSubscription: Subscription | null = null;
     private readonly hoverTrackingStopped$ = new Subject<void>();
     private windowClosed$ = new Subject<void>();
+    private rendererUrl: string | null = null;
+    private restorableWindowBounds: Rectangle | null = null;
     private lastWindowPosition: { x: number; y: number } | null = null;
     private suppressMoveAction = false;
     private isMovementActionActive = false;
     private isHovered = false;
+    private isDisplayTrackingEnabled = false;
     private hasPet = false;
     private shouldShowPet = true;
     private currentAction: PetAction = 'idle';
@@ -61,7 +67,10 @@ export class PetWindowController {
 
     createPetWindow(): BrowserWindow {
         const targetDisplay = this.getUserDisplay();
-        const initialBounds = this.getPetBoundsForDisplay(targetDisplay);
+        const initialBounds =
+            this.restorableWindowBounds ??
+            this.getPetBoundsForDisplay(targetDisplay);
+        this.restorableWindowBounds = null;
         this.lastWindowPosition = {
             x: initialBounds.x,
             y: initialBounds.y,
@@ -110,6 +119,11 @@ export class PetWindowController {
         this.options.captureProtection.apply(this.petWindow);
         this.applyOverlayWindowPolicy();
         this.subscribeToNativeWindowEvents(this.petWindow);
+        this.keepInVisibleWorkArea();
+
+        if (this.isDisplayTrackingEnabled) {
+            this.startHoverTracking();
+        }
 
         return this.petWindow;
     }
@@ -122,19 +136,21 @@ export class PetWindowController {
         return this.hasPet && (this.petWindow?.isVisible() ?? false);
     }
 
+    isPetAvailable(): boolean {
+        return this.hasPet;
+    }
+
     setPetAvailable(hasPet: boolean): void {
         this.hasPet = hasPet;
 
         if (!hasPet) {
-            this.petWindow?.hide();
-            this.publishVisibility();
+            this.hideWindow();
         }
     }
 
     hidePetWindow(): void {
         this.shouldShowPet = false;
-        this.petWindow?.hide();
-        this.publishVisibility();
+        this.hideWindow();
     }
 
     showPetWindow(): void {
@@ -142,6 +158,14 @@ export class PetWindowController {
 
         if (!this.hasPet) {
             this.publishVisibility();
+            return;
+        }
+
+        if (
+            process.platform === petHostPlatforms.windows &&
+            (this.petWindow === null || this.petWindow.isDestroyed())
+        ) {
+            this.recreateWindowsPetWindow();
             return;
         }
 
@@ -153,10 +177,12 @@ export class PetWindowController {
     }
 
     startDisplayTracking(): void {
+        this.isDisplayTrackingEnabled = true;
         this.startHoverTracking();
     }
 
     stopDisplayTracking(): void {
+        this.isDisplayTrackingEnabled = false;
         this.stopHoverTracking();
     }
 
@@ -475,6 +501,42 @@ export class PetWindowController {
         this.petWindow.moveTop();
         this.petWindow.showInactive();
         this.publishVisibility();
+    }
+
+    private hideWindow(): void {
+        const petWindow = this.petWindow;
+
+        if (petWindow === null || petWindow.isDestroyed()) {
+            this.publishVisibility();
+            return;
+        }
+
+        if (process.platform === petHostPlatforms.windows) {
+            const rendererUrl = petWindow.webContents.getURL();
+
+            if (rendererUrl.length > 0) {
+                this.rendererUrl = rendererUrl;
+                this.restorableWindowBounds = petWindow.getContentBounds();
+                petWindow.destroy();
+                return;
+            }
+        }
+
+        petWindow.hide();
+        this.publishVisibility();
+    }
+
+    private recreateWindowsPetWindow(): void {
+        if (this.rendererUrl === null) {
+            this.publishVisibility();
+            return;
+        }
+
+        const petWindow = this.createPetWindow();
+
+        void petWindow.loadURL(this.rendererUrl).catch((error: unknown) => {
+            console.error(petWindowMessages.rendererReloadFailed, error);
+        });
     }
 
     private publishVisibility(): void {

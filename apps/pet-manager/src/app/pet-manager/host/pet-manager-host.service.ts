@@ -28,11 +28,11 @@ export class PetManagerHostService {
         return this.api.deletePet(petId);
     }
 
-    hidePet(): Promise<PetManagerState> {
+    hidePet(): Promise<void> {
         return this.api.hidePet();
     }
 
-    showPet(): Promise<PetManagerState> {
+    showPet(): Promise<void> {
         return this.api.showPet();
     }
 

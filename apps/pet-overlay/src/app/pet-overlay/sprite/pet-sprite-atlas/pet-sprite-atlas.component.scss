@@ -18,3 +18,7 @@
     user-select: none;
     will-change: transform;
 }
+
+.pet-sprite-atlas:active {
+    cursor: grabbing;
+}

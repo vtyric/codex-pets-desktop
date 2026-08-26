@@ -1,8 +1,9 @@
 import type {
-    PetResizePointerPosition,
+    PetWindowPointerPosition,
     PetWindowSize,
 } from '@codex-pets-desktop/pet-shared';
 import type { Rectangle, WebContents } from 'electron';
+import { readPetWindowPointerPosition } from './interaction/pet-window-pointer-position';
 import { PetWindowController } from './pet-window-controller';
 import { PetWindowSizeService } from './pet-window-size-service';
 
@@ -13,7 +14,7 @@ interface PetWindowResizeServiceDependencies {
 
 interface PetWindowResizeSession {
     initialBounds: Rectangle;
-    pointer: PetResizePointerPosition;
+    pointer: PetWindowPointerPosition;
     sender: WebContents;
 }
 
@@ -25,7 +26,7 @@ export class PetWindowResizeService {
     ) {}
 
     start(sender: WebContents, value: unknown): void {
-        const position = readPointerPosition(value);
+        const position = readPetWindowPointerPosition(value);
         const petWindow = this.dependencies.petWindowController.getWindow();
 
         if (
@@ -46,7 +47,7 @@ export class PetWindowResizeService {
     }
 
     update(sender: WebContents, value: unknown): void {
-        const position = readPointerPosition(value);
+        const position = readPetWindowPointerPosition(value);
 
         if (position === null) {
             return;
@@ -64,7 +65,7 @@ export class PetWindowResizeService {
 
     private applyPosition(
         sender: WebContents,
-        position: PetResizePointerPosition,
+        position: PetWindowPointerPosition,
     ): void {
         const session = this.session;
         const petWindow = this.dependencies.petWindowController.getWindow();
@@ -93,26 +94,6 @@ export class PetWindowResizeService {
             false,
         );
     }
-}
-
-function readPointerPosition(value: unknown): PetResizePointerPosition | null {
-    if (
-        typeof value !== 'object' ||
-        value === null ||
-        !('screenX' in value) ||
-        !('screenY' in value) ||
-        typeof value.screenX !== 'number' ||
-        typeof value.screenY !== 'number' ||
-        !Number.isFinite(value.screenX) ||
-        !Number.isFinite(value.screenY)
-    ) {
-        return null;
-    }
-
-    return {
-        screenX: value.screenX,
-        screenY: value.screenY,
-    };
 }
 
 function createResizedBounds(

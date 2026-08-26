@@ -22,9 +22,7 @@ Base files:
 ```text
 apps/pet-overlay/src/styles
 ├── _variables.scss
-├── _mixins.scss
-├── _z-index.scss
-└── _animations.scss
+└── _z-index.scss
 ```
 
 ## Nx Angular setup
@@ -52,7 +50,6 @@ After this, component SCSS files can import shared files without relative paths.
 ```scss
 @use 'variables' as *;
 @use 'z-index' as *;
-@use 'mixins' as *;
 ```
 
 ## Variables
@@ -75,9 +72,10 @@ Use variables for:
 
 – breakpoints
 
-`pet-manager` supports system, light, and dark theme modes. PrimeNG dark mode is
-controlled by the `app-dark` class, and system mode must mirror
-`prefers-color-scheme` instead of forcing a hardcoded theme at bootstrap.
+`pet-manager` initially mirrors `prefers-color-scheme`. Once the user selects
+light or dark mode, that choice is persisted independently from the language
+preference and restored across renderer reloads. PrimeNG dark mode is controlled
+by the `app-dark` class.
 
 Example:
 
@@ -123,33 +121,15 @@ Write this:
 }
 ```
 
-## Electron drag region
+## Pet pointer interactions
 
-Drag regions must also use SCSS.
+Do not use `-webkit-app-region` in `pet-overlay`. Electron drag regions consume
+pointer events and conflict with the resize handle after Windows window
+hide/show cycles.
 
-```scss
-@mixin drag-region {
-    -webkit-app-region: drag;
-}
-
-@mixin no-drag-region {
-    -webkit-app-region: no-drag;
-}
-```
-
-Usage:
-
-```scss
-@use 'mixins' as *;
-
-.pet-window {
-    @include drag-region;
-}
-
-.pet-button {
-    @include no-drag-region;
-}
-```
+Drag and resize surfaces use Angular pointer directives. Renderer code reports
+typed screen coordinates through preload IPC; only `pet-host` changes native
+window bounds.
 
 ## File placement
 

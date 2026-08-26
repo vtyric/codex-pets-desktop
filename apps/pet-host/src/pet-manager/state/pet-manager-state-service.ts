@@ -66,13 +66,11 @@ export class PetManagerStateService {
         return this.getState();
     }
 
-    async hidePet(): Promise<PetManagerState> {
+    hidePet(): void {
         this.dependencies.petWindowController.hidePetWindow();
-        return this.getState();
     }
 
-    async showPet(): Promise<PetManagerState> {
+    showPet(): void {
         this.dependencies.petWindowController.showPetWindow();
-        return this.getState();
     }
 }

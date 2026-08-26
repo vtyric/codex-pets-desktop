@@ -94,6 +94,32 @@ Run the generated `.exe` installer from `release` or unpack the generated `.zip`
 The Windows build is unsigned, so SmartScreen may require manual confirmation on
 first launch.
 
+The NSIS installer uses the stable application ID to detect an existing
+per-user or per-machine installation. When launched interactively over an
+existing installation, it asks whether to update to the packaged version. An
+accepted update reuses the registered installation directory and preserves the
+application data stored outside that directory. A fresh installation uses the
+default per-user directory; selecting a different installation directory is not
+offered, which prevents a second copy from being installed alongside the first.
+Before replacing files, the installer checks running processes by their full
+executable path. If the installed application is running, the installer offers
+to close that exact process. Processes with merely similar names do not block an
+update.
+
+### Temporary legacy Windows installer migration
+
+`build/legacy-installer-migration.nsh` handles updates from Windows installations
+whose existing uninstaller has the false running-process check. After confirming
+that the installed application process is absent, the migration removes only the
+old uninstaller command from the registration so the new installer does not
+execute that defective binary. The new application files, uninstaller, and
+registration are then installed normally.
+
+The workaround remains active for every Windows installer while that file is
+included. After the upstream uninstaller path has been verified for all
+supported installations, remove the migration file, its include, and the
+`bypassLegacyUninstallerBeforeUpdate` call from `build/installer.nsh`.
+
 ## Smoke Check
 
 After launch, the pet overlay should appear near the bottom-right of the active
