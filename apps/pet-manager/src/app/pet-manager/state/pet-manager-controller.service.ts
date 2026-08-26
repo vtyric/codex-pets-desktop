@@ -14,22 +14,10 @@ import type {
     PetManagerState,
 } from '@codex-pets-desktop/pet-shared';
 import type { MenuItem } from 'primeng/api';
-import {
-    firstValueFrom,
-    from,
-    map,
-    Subject,
-    switchMap,
-    takeUntil,
-    timer,
-} from 'rxjs';
+import { firstValueFrom, map, Subject, takeUntil, timer } from 'rxjs';
 import { PetManagerHostService } from '../host/pet-manager-host.service';
 import { PetManagerLanguageService } from '../i18n/pet-manager-language.service';
-import type { PetManagerLanguageCode } from '../i18n/pet-manager-language.types';
-import {
-    PetManagerThemeService,
-    type PetManagerThemeMode,
-} from '../theme/pet-manager-theme.service';
+import { PetManagerThemeService } from '../theme/pet-manager-theme.service';
 import { PetManagerActionMenuService } from './pet-manager-action-menu.service';
 
 const overlayTransitionDelayMs = 0;
@@ -121,12 +109,9 @@ export class PetManagerControllerService implements OnDestroy {
     constructor() {
         this.host
             .petVisibilityChanges()
-            .pipe(
-                switchMap(() => from(this.host.getState())),
-                takeUntil(this.destroy$),
-            )
-            .subscribe((state) => {
-                this.state.set(state);
+            .pipe(takeUntil(this.destroy$))
+            .subscribe((event) => {
+                this.updateRunningPetControls(event.runningPetControls);
             });
     }
 
@@ -212,10 +197,10 @@ export class PetManagerControllerService implements OnDestroy {
                 this.petForDelete.set(item ?? null);
                 return;
             case 'hide-running-pet':
-                this.state.set(await this.host.hidePet());
+                await this.host.hidePet();
                 return;
             case 'show-running-pet':
-                this.state.set(await this.host.showPet());
+                await this.host.showPet();
                 return;
             case 'quit-application':
                 await this.host.quitApp();
@@ -246,12 +231,39 @@ export class PetManagerControllerService implements OnDestroy {
         this.addPetError.set(null);
     }
 
-    updateThemeMode(value: PetManagerThemeMode): void {
+    updateThemeMode(value: unknown): void {
         this.theme.setMode(value);
     }
 
-    updateLanguage(value: PetManagerLanguageCode): void {
+    updateLanguage(value: unknown): void {
         this.language.setLanguage(value);
+    }
+
+    private updateRunningPetControls(
+        runningPetControls: PetManagerState['runningPetControls'],
+    ): void {
+        this.state.update((state) => {
+            if (state === null) {
+                return null;
+            }
+
+            return {
+                ...state,
+                runningPetControls,
+                view: {
+                    ...state.view,
+                    regions: state.view.regions.map((region) =>
+                        region.kind === 'menu-bar'
+                            ? {
+                                  ...region,
+                                  id: runningPetControls.menu.id,
+                                  items: runningPetControls.menu.items,
+                              }
+                            : region,
+                    ),
+                },
+            };
+        });
     }
 }
 

@@ -1,6 +1,9 @@
 import { Directive, ElementRef, inject } from '@angular/core';
-import type { PetResizePointerPosition } from '@codex-pets-desktop/pet-shared';
 import { PetHostResizeService } from '../../host/pet-host-resize.service';
+import {
+    canStartPetPointerGesture,
+    readPetPointerPosition,
+} from '../interaction/pet-pointer-event';
 
 @Directive({
     host: {
@@ -18,14 +21,14 @@ export class PetResizeHandleDirective {
     private activePointerId: number | null = null;
 
     protected startResize(event: PointerEvent): void {
-        if (!event.isPrimary || event.button !== 0) {
+        if (!canStartPetPointerGesture(event)) {
             return;
         }
 
         event.preventDefault();
         this.activePointerId = event.pointerId;
         this.element.nativeElement.setPointerCapture(event.pointerId);
-        this.host.start(readPointerPosition(event));
+        this.host.start(readPetPointerPosition(event));
     }
 
     protected updateResize(event: PointerEvent): void {
@@ -34,7 +37,7 @@ export class PetResizeHandleDirective {
         }
 
         event.preventDefault();
-        this.host.update(readPointerPosition(event));
+        this.host.update(readPetPointerPosition(event));
     }
 
     protected finishResize(event: PointerEvent): void {
@@ -43,7 +46,7 @@ export class PetResizeHandleDirective {
         }
 
         event.preventDefault();
-        this.host.update(readPointerPosition(event));
+        this.host.update(readPetPointerPosition(event));
         this.stopResize(event.pointerId);
     }
 
@@ -61,11 +64,4 @@ export class PetResizeHandleDirective {
             this.element.nativeElement.releasePointerCapture(pointerId);
         }
     }
-}
-
-function readPointerPosition(event: PointerEvent): PetResizePointerPosition {
-    return {
-        screenX: event.screenX,
-        screenY: event.screenY,
-    };
 }

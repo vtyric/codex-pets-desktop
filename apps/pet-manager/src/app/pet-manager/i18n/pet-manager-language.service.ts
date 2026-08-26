@@ -15,14 +15,14 @@ export class PetManagerLanguageService {
         this.applyLanguage(this.code());
     }
 
-    setLanguage(code: PetManagerLanguageCode): void {
-        if (this.code() === code) {
+    setLanguage(value: unknown): void {
+        if (!isPetManagerLanguageCode(value) || this.code() === value) {
             return;
         }
 
-        this.code.set(code);
-        localStorage.setItem(petManagerLanguageStorageKey, code);
-        this.applyLanguage(code);
+        this.code.set(value);
+        localStorage.setItem(petManagerLanguageStorageKey, value);
+        this.applyLanguage(value);
         window.location.reload();
     }
 
@@ -40,7 +40,7 @@ export class PetManagerLanguageService {
 }
 
 function isPetManagerLanguageCode(
-    value: string | null,
+    value: unknown,
 ): value is PetManagerLanguageCode {
     return petManagerLanguageOptions.some((option) => option.code === value);
 }

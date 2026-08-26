@@ -56,12 +56,12 @@ export class BrowserPetManagerApi implements PetManagerApi {
         return emptyManagerState;
     }
 
-    async hidePet(): Promise<PetManagerState> {
-        return emptyManagerState;
+    async hidePet(): Promise<void> {
+        return Promise.resolve();
     }
 
-    async showPet(): Promise<PetManagerState> {
-        return emptyManagerState;
+    async showPet(): Promise<void> {
+        return Promise.resolve();
     }
 
     async quitApp(): Promise<void> {

@@ -9,6 +9,8 @@ export interface PetManagerThemeOption {
     readonly mode: PetManagerThemeMode;
 }
 
+const petManagerThemeStorageKey = 'codex-pets.manager.theme';
+
 export const petManagerThemeOptions: PetManagerThemeOption[] = [
     {
         icon: 'pi pi-sun',
@@ -30,9 +32,12 @@ export class PetManagerThemeService implements OnDestroy {
         '(prefers-color-scheme: dark)',
     );
     private readonly systemThemeSubscription = new Subscription();
-    private readonly userSelectedMode = signal(false);
+    private readonly storedMode = this.readStoredMode();
+    private readonly userSelectedMode = signal(this.storedMode !== null);
 
-    readonly mode = signal<PetManagerThemeMode>(this.getSystemMode());
+    readonly mode = signal<PetManagerThemeMode>(
+        this.storedMode ?? this.getSystemMode(),
+    );
 
     constructor() {
         this.applyMode(this.mode());
@@ -54,10 +59,15 @@ export class PetManagerThemeService implements OnDestroy {
         this.systemThemeSubscription.unsubscribe();
     }
 
-    setMode(mode: PetManagerThemeMode): void {
+    setMode(value: unknown): void {
+        if (!isPetManagerThemeMode(value)) {
+            return;
+        }
+
         this.userSelectedMode.set(true);
-        this.mode.set(mode);
-        this.applyMode(mode);
+        this.mode.set(value);
+        localStorage.setItem(petManagerThemeStorageKey, value);
+        this.applyMode(value);
     }
 
     private applyMode(mode: PetManagerThemeMode): void {
@@ -70,4 +80,14 @@ export class PetManagerThemeService implements OnDestroy {
     private getSystemMode(): PetManagerThemeMode {
         return this.systemThemeQuery.matches ? 'dark' : 'light';
     }
+
+    private readStoredMode(): PetManagerThemeMode | null {
+        const value = localStorage.getItem(petManagerThemeStorageKey);
+
+        return isPetManagerThemeMode(value) ? value : null;
+    }
+}
+
+function isPetManagerThemeMode(value: unknown): value is PetManagerThemeMode {
+    return value === 'light' || value === 'dark';
 }

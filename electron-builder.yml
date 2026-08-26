@@ -30,9 +30,10 @@ win:
         - zip
 
 nsis:
+    include: build/installer.nsh
     oneClick: false
     perMachine: false
-    allowToChangeInstallationDirectory: true
+    allowToChangeInstallationDirectory: false
 
 dmg:
     contents:

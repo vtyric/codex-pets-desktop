@@ -1,9 +1,6 @@
-@use 'mixins' as *;
 @use 'variables' as *;
 
 :host {
-    @include no-drag-region;
-
     position: absolute;
     right: 0;
     bottom: 0;
@@ -15,8 +12,6 @@
 }
 
 .pet-resize-handle {
-    @include no-drag-region;
-
     display: grid;
     width: 24px;
     height: 24px;

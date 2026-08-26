@@ -3,6 +3,9 @@ import type { EventEmitter } from 'node:events';
 import { fromEvent, map, type Observable } from 'rxjs';
 import {
     PET_ACTION_CHANGED_CHANNEL,
+    PET_DRAG_END_CHANNEL,
+    PET_DRAG_START_CHANNEL,
+    PET_DRAG_UPDATE_CHANNEL,
     PET_GET_STATE_CHANNEL,
     PET_VISIBILITY_CHANGED_CHANNEL,
     PET_RESIZE_END_CHANNEL,
@@ -17,7 +20,7 @@ import {
     PET_MANAGER_SHOW_PET_CHANNEL,
     type PetActionChangedEvent,
     type PetHostApi,
-    type PetResizePointerPosition,
+    type PetWindowPointerPosition,
     type PetManagerApi,
     type PetManagerState,
     type PetVisibilityChangedEvent,
@@ -43,11 +46,23 @@ const petHostApi: PetHostApi = {
         ) as Promise<PetState | null>;
     },
 
-    startPetResize(position: PetResizePointerPosition): void {
+    startPetDrag(position: PetWindowPointerPosition): void {
+        ipcRenderer.send(PET_DRAG_START_CHANNEL, position);
+    },
+
+    updatePetDrag(position: PetWindowPointerPosition): void {
+        ipcRenderer.send(PET_DRAG_UPDATE_CHANNEL, position);
+    },
+
+    endPetDrag(): void {
+        ipcRenderer.send(PET_DRAG_END_CHANNEL);
+    },
+
+    startPetResize(position: PetWindowPointerPosition): void {
         ipcRenderer.send(PET_RESIZE_START_CHANNEL, position);
     },
 
-    updatePetResize(position: PetResizePointerPosition): void {
+    updatePetResize(position: PetWindowPointerPosition): void {
         ipcRenderer.send(PET_RESIZE_UPDATE_CHANNEL, position);
     },
 
@@ -96,16 +111,16 @@ const petManagerApi: PetManagerApi = {
         ) as Promise<PetManagerState>;
     },
 
-    async hidePet(): Promise<PetManagerState> {
+    async hidePet(): Promise<void> {
         return ipcRenderer.invoke(
             PET_MANAGER_HIDE_PET_CHANNEL,
-        ) as Promise<PetManagerState>;
+        ) as Promise<void>;
     },
 
-    async showPet(): Promise<PetManagerState> {
+    async showPet(): Promise<void> {
         return ipcRenderer.invoke(
             PET_MANAGER_SHOW_PET_CHANNEL,
-        ) as Promise<PetManagerState>;
+        ) as Promise<void>;
     },
 
     async quitApp(): Promise<void> {

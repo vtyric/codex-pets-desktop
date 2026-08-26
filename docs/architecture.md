@@ -96,16 +96,15 @@ becomes active immediately through the same selection flow used by the catalog.
 Selecting or installing a pet reveals its window even when the previous pet was
 hidden.
 
-Electron intercepts the manager window's native close event so closing the
-manager never stops the host or the pet. The window is hidden on macOS and
-minimized to the taskbar on Windows, so it always has a platform-native restore
-path. Activating the macOS Dock app or launching the application again also
-restores it. Closing reloads the manager renderer so transient Angular screen
-state is reset, while persisted preferences and filesystem-backed pet state
-remain intact. The manager's explicit Quit application action uses typed IPC to
-request `app.quit()` from the host and is the supported way to terminate the
-background application. During a real application quit, Electron is allowed to
-destroy the window normally.
+Electron intercepts the manager window's native close event on macOS so closing
+the manager hides it without stopping the host or the pet. Activating the macOS
+Dock app or launching the application again restores it. Closing on macOS
+reloads the manager renderer so transient Angular screen state is reset, while
+persisted preferences and filesystem-backed pet state remain intact. On Windows,
+closing the manager requests `app.quit()` so no background process keeps the
+installed application files locked. The manager's explicit Quit application
+action uses the same lifecycle service through typed IPC. During application
+quit, Electron is allowed to destroy the window normally.
 
 Pure pet behavior lives in `libs/pet-domain`. This library must not import
 Electron, Angular, DOM, filesystem, protocol, or IPC APIs. Host and renderer
@@ -191,6 +190,12 @@ It only consumes the current host action and plays the sprite.
 `PetAnimationPlayer` owns frame playback, and `PetSprite` owns atlas frame
 rendering. When the effective pet action changes, the sprite playback resets to
 the first frame of the new action before continuing with that action's timing.
+The atlas renderer reports typed pointer start, move, and end events for drag
+and resize through preload IPC. It never changes native bounds. Separate host
+drag and resize sessions validate the renderer and update `BrowserWindow`
+content bounds. CSS Electron drag regions are not used because they consume
+pointer events and can conflict with the resize control after a Windows
+hide/show cycle.
 
 Pet overlay size is host-owned. The renderer adapts to the native window size
 and must not calculate or set native bounds. The resize handle forwards only
@@ -207,10 +212,19 @@ native content size changes.
 The pet window publishes its actual Electron `show`, `hide`, and `closed`
 state through RxJS and typed IPC. Pet manager Hide/Show controls are rebuilt
 from `BrowserWindow.isVisible()` and must not keep a separate frontend
-visibility flag. Closing the manager window hides and reloads it instead of
-destroying it on macOS, and minimizes and reloads it on Windows. Activating the
-application or launching a second instance restores and focuses that existing
-manager window; only application quit destroys it.
+visibility flag. Visibility events update only the running-pet controls in the
+current manager state; they must not reload the installed-pet catalog or its
+previews. Closing the manager window hides and reloads it instead of destroying
+it on macOS, while closing it on Windows quits the application. Activating the
+application or launching a second instance restores and focuses an existing
+manager window.
+
+Hiding the pet overlay keeps the native window on macOS. On Windows it stores
+the renderer URL and content bounds, then destroys the transparent frameless
+window. Showing the pet creates a new native window, restores those bounds,
+reloads the same renderer, reapplies the overlay policies, and restarts hover
+tracking. Recreating the Windows window avoids carrying invalid native input
+state across a hide/show cycle without synthesizing pointer input.
 
 The pet overlay must not appear in macOS or Windows screenshots and screen
 recordings. This is host-owned: `PetWindowCaptureProtectionService` applies
@@ -240,6 +254,22 @@ release tags are validated against that version, and an existing version cannot
 be reused for a different commit.
 Manual release builds accept an existing release tag, build that tagged source,
 and replace the matching GitHub Release assets.
+
+The Windows NSIS installer must keep the stable application ID and installation
+directory across versions. An interactive launch over an existing installation
+asks the user to update, while a fresh install uses the default per-user
+directory. The installer must not offer a different directory that could create
+a second installation of the same application. Running-process detection must
+match the full installed executable path instead of the process name, so an
+unrelated process or the installer itself cannot produce a false
+application-running error. The installer may stop only the matching installed
+application before replacing its files.
+
+A separately isolated, temporary NSIS migration may bypass the already-installed
+legacy uninstaller only when the exact application process is absent. The
+migration remains active for every Windows update while it is included and must
+be removed explicitly after the upstream uninstaller path works for all
+supported installations.
 
 ## Codex Pets compatibility
 
